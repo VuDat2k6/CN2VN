@@ -1,0 +1,47 @@
+.env
+.env.*
+!.env.example
+**/node_modules/
+**/.next/
+**/dist/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.channel-text.txt
+*.db
+*.sqlite
+*.sqlite3
+cookies.txt
+*cookies*.txt
+storage/uploads/*
+storage/processing/*
+storage/output/*
+storage/model-benchmark/
+storage/logs/
+storage/manual-transform-smoke/
+storage/tmp*/
+!storage/uploads/.gitkeep
+!storage/processing/.gitkeep
+!storage/output/.gitkeep
+apps/api-python/storage/
+
+# Celery local broker (khong nen ton tai neu dung Redis dung cach)
+apps/api-python/celery-broker.sqlite
+apps/api-python/celery-results.sqlite
+
+# Test/runtime generated storage
+apps/api-python/storage/test-report-download/
+apps/api-python/storage/smoke-download/
+storage/manual-bilibili-test/
+storage/manual-download-smoke/
+
+# Logs
+logs/
+*.log
+
+# Local runtime
+.runtime/
+tmp/
+
+# Local reference checkout used during development, not part of CN2VN.
+everything-claude-code-main/

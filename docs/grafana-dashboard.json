@@ -1,0 +1,21 @@
+{
+  "title": "CN2VN Jobs",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Average Job Duration",
+      "targets": [{ "expr": "job_duration_seconds_avg" }]
+    },
+    {
+      "type": "stat",
+      "title": "Job Success Rate",
+      "targets": [{ "expr": "job_success_rate" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "TTS Calls Per Minute",
+      "targets": [{ "expr": "tts_calls_per_minute" }]
+    }
+  ]
+}

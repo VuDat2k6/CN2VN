@@ -1,0 +1,9 @@
+[submodule "vendor/autotranslate"]
+	path = vendor/autotranslate
+	url = https://github.com/lewangdev/autotranslate
+[submodule "vendor/auto-synced-dubs"]
+	path = vendor/auto-synced-dubs
+	url = https://github.com/ThioJoe/Auto-Synced-Translated-Dubs
+[submodule "vendor/Auto-Translade-video"]
+	path = vendor/Auto-Translade-video
+	url = https://github.com/hoquanghai/Auto-Translade-video.git
