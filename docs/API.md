@@ -32,7 +32,10 @@ OPENROUTER_TRANSLATE_TIMEOUT=90
 OPENROUTER_TRANSLATE_TEMPERATURE=0.1
 OPENROUTER_MAX_TOKENS=2048
 CN2VN_TRANSLATION_FALLBACK=ollama
-CN2VN_TRANSLATE_BATCH_SIZE=20
+CN2VN_TRANSLATION_MODE=subtitle
+CN2VN_TRANSLATE_BATCH_SIZE=40
+CN2VN_TRANSLATION_CONTEXT_WINDOW=10
+CN2VN_TRANSLATION_RETRIES=2
 CN2VN_BATCH_TRANSLATE_TIMEOUT=90
 CN2VN_START_OLLAMA=true
 OLLAMA_MODEL=qwen2.5:3b
@@ -54,6 +57,9 @@ DEEPSEEK_MODEL=deepseek-v4-flash
 DEEPSEEK_TRANSLATE_TIMEOUT=60
 DEEPSEEK_THINKING=disabled
 CN2VN_TRANSLATION_FALLBACK=ollama
+CN2VN_TRANSLATION_MODE=subtitle
+CN2VN_TRANSLATE_BATCH_SIZE=40
+CN2VN_TRANSLATION_CONTEXT_WINDOW=10
 ```
 
 Local-only video jobs can use Ollama:
@@ -68,6 +74,11 @@ CN2VN_BATCH_TRANSLATE_TIMEOUT=120
 
 DeepSeek usage is logged at the end of a translation run when the API returns
 token usage fields.
+
+`CN2VN_TRANSLATION_MODE=subtitle` is the recommended default for review quality:
+it keeps meaning complete and uses previous/next context. Use
+`CN2VN_TRANSLATION_MODE=dubbing` only when generating a TTS-first pass that must
+fit segment timing more aggressively.
 
 ### Jobs
 

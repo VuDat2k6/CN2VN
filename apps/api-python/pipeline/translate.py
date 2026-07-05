@@ -93,6 +93,33 @@ OCR_CORRECTION_MAP = {
 }
 
 
+# Canonical runtime mappings. These override legacy mojibake-prone constants
+# above and keep only phrase replacements that are safe without scene context.
+SHORT_ZH_TRANSLATION_OVERRIDES = {
+    "\u4e5f\u5c31\u662f\u8bf4": "N\u00f3i c\u00e1ch kh\u00e1c",
+    "\u7a7f\u8d8a\uff0c\u542f\u52a8\uff01": "Xuy\u00ean kh\u00f4ng, kh\u1edfi \u0111\u1ed9ng!",
+    "\u7a7f\u8d8a,\u542f\u52a8\uff01": "Xuy\u00ean kh\u00f4ng, kh\u1edfi \u0111\u1ed9ng!",
+    "\u77e5\u9053\u4e86": "Bi\u1ebft r\u1ed3i",
+    "\u8d70\u5427": "\u0110i th\u00f4i",
+}
+
+OCR_CORRECTION_MAP = {
+    "\u81ea\u5df2": "\u81ea\u5df1",
+    "\u5df2\u5df2": "\u81ea\u5df1",
+    "\u5f00\u7a9d": "\u5f00\u7a8d",
+    "\u5f00\u7a77": "\u5f00\u7a8d",
+    "\u5973\u51e1": "\u5973\u513f",
+    "\u671d\u7b11": "\u5632\u7b11",
+    "\u6839\u5bb9\u6613": "\u5f88\u5bb9\u6613",
+    "\u95f4\u9898": "\u95ee\u9898",
+    "\u5944\u5728\u5730\u4e0a": "\u8e72\u5728\u5730\u4e0a",
+    "\u5c0a\u5728\u5730\u4e0a": "\u8e72\u5728\u5730\u4e0a",
+    "\u542c\u6d3b": "\u542c\u8bdd",
+    "\u592a\u62c9": "\u6cf0\u62c9",
+    "\u795e\u660e\u4f3a\u670d": "\u795e\u660e\u8d50\u798f",
+}
+
+
 def normalize_ocr_text(text: str) -> str:
     """Fix high-confidence OCR confusions before sending text to translation."""
     corrected = text
@@ -144,6 +171,34 @@ CN_WEB_DRAMA_GLOSSARY = {
     "勇气与力量之神": "Thần Dũng Khí và Sức Mạnh",
     "爱情与美德之神": "Thần Tình Yêu và Mỹ Đức",
 }
+
+
+CN_WEB_DRAMA_GLOSSARY.update(
+    {
+        "\u7a7f\u8d8a": "xuy\u00ean kh\u00f4ng",
+        "\u91cd\u751f": "tr\u00f9ng sinh",
+        "\u7cfb\u7edf": "h\u1ec7 th\u1ed1ng",
+        "\u91d1\u624b\u6307": "b\u00e0n tay v\u00e0ng",
+        "\u6cf0\u62c9": "Terra",
+        "\u795e\u660e\u8d50\u798f": "th\u1ea7n linh ban ph\u00fac",
+        "\u56db\u795e\u8d50\u798f": "b\u1ed1n v\u1ecb th\u1ea7n ban ph\u00fac",
+        "\u4f2a\u5e1d": "Ng\u1ee5y \u0110\u1ebf",
+        "\u8bdb": "tru s\u00e1t",
+        "\u4ed9\u4eba": "ti\u00ean nh\u00e2n",
+        "\u5929\u5ead": "Thi\u00ean \u0110\u00ecnh",
+        "\u7075\u6c14": "linh kh\u00ed",
+        "\u70bc\u6c14": "Luy\u1ec7n Kh\u00ed",
+        "\u7b51\u57fa": "Tr\u00fac C\u01a1",
+        "\u9053\u57fa": "\u0111\u1ea1o c\u01a1",
+        "\u5f00\u7a8d": "khai tr\u00ed",
+        "\u542f\u7075\u65e5": "ng\u00e0y Kh\u1ea3i Linh",
+        "\u957f\u8001": "tr\u01b0\u1edfng l\u00e3o",
+        "\u592b\u541b": "phu qu\u00e2n",
+        "\u592b\u4eba": "phu nh\u00e2n",
+        "\u8001\u7237": "l\u00e3o gia",
+        "\u8001\u516d": "l\u00e3o l\u1ee5c",
+    }
+)
 
 
 TRANSLATION_TONES = {"neutral", "question", "energetic", "sad", "soft"}
@@ -207,6 +262,17 @@ REQUIRED_VI_TERMS = {
 }
 
 
+REQUIRED_VI_TERMS.update(
+    {
+        "\u7a7f\u8d8a": ("xuy\u00ean kh\u00f4ng",),
+        "\u91cd\u751f": ("tr\u00f9ng sinh",),
+        "\u7cfb\u7edf": ("h\u1ec7 th\u1ed1ng",),
+        "\u91d1\u624b\u6307": ("b\u00e0n tay v\u00e0ng",),
+        "\u56db\u795e\u8d50\u798f": ("b\u1ed1n v\u1ecb th\u1ea7n ban ph\u00fac", "b\u1ed1n th\u1ea7n ban ph\u00fac"),
+    }
+)
+
+
 GENERIC_BAD_TRANSLATIONS = {
     "không biết",
     "có gì",
@@ -222,6 +288,28 @@ GENERIC_BAD_TRANSLATIONS = {
 MANUAL_REVIEW_TRANSLATIONS = {
     "c\u1ea7n xem l\u1ea1i",
     "kh\u00f4ng c\u00f3 c\u00e2u ti\u1ebfng",
+}
+
+
+FORBIDDEN_META_OUTPUTS = {
+    "c\u1ea7n xem l\u1ea1i",
+    "can xem lai",
+    "b\u1ea1n vui l\u00f2ng cung c\u1ea5p",
+    "ban vui long cung cap",
+    "mong b\u1ea1n cung c\u1ea5p",
+    "mong ban cung cap",
+    "kh\u00f4ng c\u00f3 c\u00e2u ti\u1ebfng",
+    "khong co cau tieng",
+    "c\u00e2u ti\u1ebfng vi\u1ec7t:",
+    "cau tieng viet:",
+    "l\u01b0u \u00fd:",
+    "luu y:",
+    "n\u1ebfu b\u1ea1n c\u00f3 th\u00eam th\u00f4ng tin",
+    "neu ban co them thong tin",
+    "t\u00f4i s\u1ebd c\u1ed1 g\u1eafng h\u1ed7 tr\u1ee3",
+    "toi se co gang ho tro",
+    "vui l\u00f2ng cung c\u1ea5p",
+    "vui long cung cap",
 }
 
 
@@ -309,6 +397,15 @@ def _csv_env_values(name: str) -> list[str]:
     return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
 
 
+def _translation_mode() -> str:
+    mode = os.getenv("CN2VN_TRANSLATION_MODE", "subtitle").strip().lower()
+    return mode if mode in {"subtitle", "dubbing"} else "subtitle"
+
+
+def _translation_retry_count() -> int:
+    return max(0, _env_int("CN2VN_TRANSLATION_RETRIES", 2))
+
+
 def is_too_long(text_zh: str, text_vi: str, ratio: float = 1.2) -> bool:
     return len(text_vi.strip()) > max(1, int(len(text_zh.strip()) * ratio))
 
@@ -342,6 +439,12 @@ def shorten_translation(text_vi: str, max_chars: int) -> str:
     return shortened.rstrip(".,;:") + "."
 
 
+def _finalize_translation_text(segment: ASRSegment, text_vi: str) -> str:
+    if _translation_mode() == "dubbing":
+        return shorten_translation(text_vi, _max_chars_for_segment(segment))
+    return polish_translation_terms(text_vi)
+
+
 def _offline_translate(text: str) -> str:
     return "B\u1ea3n d\u1ecbch th\u1eed nghi\u1ec7m cho pipeline CN2VN."
 
@@ -358,11 +461,11 @@ def _allow_generic_translation_repair() -> bool:
     return os.getenv("CN2VN_ALLOW_GENERIC_TRANSLATION_REPAIR", "").lower() in {"1", "true", "yes"}
 
 
-def _generic_translation_repair_text() -> str:
+def _legacy_generic_translation_repair_text() -> str:
     return os.getenv("CN2VN_GENERIC_TRANSLATION_REPAIR_TEXT", "Cần xem lại")
 
 
-def _generic_translation_repair_text_for_segment(segment: ASRSegment) -> str:
+def _legacy_generic_translation_repair_text_for_segment(segment: ASRSegment) -> str:
     required_terms = [
         vi_terms[0]
         for zh, vi_terms in REQUIRED_VI_TERMS.items()
@@ -371,6 +474,24 @@ def _generic_translation_repair_text_for_segment(segment: ASRSegment) -> str:
     if not required_terms:
         return _generic_translation_repair_text()
     return ", ".join(_dedupe_nonempty(required_terms))
+
+
+def _generic_translation_repair_text() -> str:
+    return os.getenv("CN2VN_GENERIC_TRANSLATION_REPAIR_TEXT", "")
+
+
+def _generic_translation_repair_text_for_segment(segment: ASRSegment) -> str:
+    required_terms = [
+        vi_terms[0]
+        for zh, vi_terms in REQUIRED_VI_TERMS.items()
+        if zh in segment.text_zh
+    ]
+    if required_terms:
+        return ", ".join(_dedupe_nonempty(required_terms))
+    fallback = _generic_translation_repair_text().strip()
+    if fallback:
+        return fallback
+    raise TranslationError(f"cannot_repair_translation index={segment.index}")
 
 
 def validate_translations_for_tts(translations: list[TranslationSegment]) -> None:
@@ -392,6 +513,8 @@ def translation_review_reasons(item: TranslationSegment) -> list[str]:
         reasons.append("placeholder_marker")
     if normalized_text in MANUAL_REVIEW_TRANSLATIONS:
         reasons.append("manual_review_placeholder")
+    if any(bad in normalized_text for bad in FORBIDDEN_META_OUTPUTS):
+        reasons.append("provider_instruction_leak")
     if normalized_text.startswith("c\u00e2u ti\u1ebfng vi\u1ec7t:"):
         reasons.append("provider_instruction_leak")
     if contains_cjk(text_vi):
@@ -411,6 +534,28 @@ def _bad_translation_indexes(translations: list[TranslationSegment]) -> list[int
         for item in translations
         if translation_review_reasons(item)
     ]
+
+
+def _has_repeated_translation_run(
+    translations: list[TranslationSegment],
+    min_run: int = 4,
+) -> bool:
+    last: str | None = None
+    count = 0
+    for item in translations:
+        current = _normalized_vi(item.text_vi).strip(" .!?")
+        if not current:
+            last = None
+            count = 0
+            continue
+        if current == last:
+            count += 1
+        else:
+            last = current
+            count = 1
+        if count >= min_run:
+            return True
+    return False
 
 
 def _clean_repair_text(text: str) -> str:
@@ -483,7 +628,7 @@ def _translation_system_prompt_legacy() -> str:
     )
 
 
-def _translation_system_prompt() -> str:
+def _legacy_translation_system_prompt_mojibake() -> str:
     return (
         "You are a senior Chinese-to-Vietnamese dubbing translator specializing in short web drama, "
         "system fantasy, isekai, game, and anime-style videos.\n\n"
@@ -523,7 +668,7 @@ def _translation_system_prompt() -> str:
     )
 
 
-def _translation_system_prompt() -> str:
+def _legacy_translation_system_prompt_dubbing() -> str:
     return (
         "You are a senior Chinese-to-Vietnamese dubbing translator specializing in short web drama, "
         "system fantasy, isekai, game, and anime-style videos.\n\n"
@@ -557,7 +702,7 @@ def _translation_system_prompt() -> str:
     )
 
 
-def _translation_user_payload(
+def _legacy_translation_user_payload_dubbing(
     batch: list[ASRSegment],
     context_before: list[ASRSegment] | None = None,
 ) -> str:
@@ -601,6 +746,120 @@ def _translation_user_payload(
         "If a line is only a continuation word, translate it naturally for Vietnamese dubbing.\n"
         + json.dumps({"glossary": glossary, "items": items}, ensure_ascii=False)
     )
+
+
+def _translation_system_prompt() -> str:
+    mode = _translation_mode()
+    base = (
+        "You are a professional Chinese-to-Vietnamese translator for Chinese web drama, "
+        "cultivation, fantasy, system, isekai, game, and anime-style videos.\n\n"
+        "TASK:\n"
+        "- Translate Chinese into natural Vietnamese with full Vietnamese diacritics.\n"
+        "- Lines in the batch are consecutive lines from the same scene. Use previous and next context.\n"
+        "- Keep every index exactly once. Do not add, merge, remove, or reorder lines.\n"
+        "- Do not explain, comment, summarize, moralize, or answer the speaker.\n"
+        "- If source text has likely OCR/ASR mistakes, silently infer the most likely meaning from context.\n"
+        "- Never output Chinese characters in text_vi.\n"
+        "- Never output meta/review text such as: Can xem lai, C\u1ea7n xem l\u1ea1i, "
+        "Ban vui long cung cap, B\u1ea1n vui l\u00f2ng cung c\u1ea5p, Khong co cau tieng, "
+        "Cau tieng Viet:, C\u00e2u ti\u1ebfng Vi\u1ec7t:, Luu y:, L\u01b0u \u00fd:.\n\n"
+        "PRONOUNS:\n"
+        "- Cultivation/fantasy/ancient scenes: prefer ta/ng\u01b0\u01a1i/con/cha/m\u1eb9/phu qu\u00e2n/phu nh\u00e2n when suitable.\n"
+        "- Modern scenes: use t\u00f4i/anh/em/c\u1eadu/m\u00e0y depending on context.\n"
+        "- Keep pronouns consistent inside the same scene.\n\n"
+        "TERMS:\n"
+        "- \u7a7f\u8d8a = xuy\u00ean kh\u00f4ng\n"
+        "- \u91d1\u624b\u6307 = b\u00e0n tay v\u00e0ng\n"
+        "- \u7cfb\u7edf = h\u1ec7 th\u1ed1ng\n"
+        "- \u91cd\u751f = tr\u00f9ng sinh\n"
+        "- \u7075\u6c14 = linh kh\u00ed\n"
+        "- \u5f00\u7a8d = khai tr\u00ed when talking about children or awakening intelligence\n"
+        "- \u8e0f\u9a6c/\u4ed6\u5988 in slang means a curse, not a horse.\n\n"
+    )
+    if mode == "dubbing":
+        mode_rules = (
+            "MODE: dubbing/TTS.\n"
+            "- Translate into concise spoken Vietnamese.\n"
+            "- Try to fit max_chars, but never destroy the core meaning.\n"
+            "- Shorten filler first; keep names, intent, and key terms.\n\n"
+        )
+    else:
+        mode_rules = (
+            "MODE: subtitle/transcript.\n"
+            "- Prioritize complete meaning, natural Vietnamese, and scene context.\n"
+            "- Do not over-compress just to satisfy max_chars.\n"
+            "- Do not cut a line into a vague fragment when the source has clear meaning.\n\n"
+        )
+    output_rule = (
+        "OUTPUT:\n"
+        "Return valid JSON only in exactly this shape:\n"
+        "{\"translations\":[{\"index\":0,\"text_vi\":\"...\",\"tone\":\"neutral\"}]}\n"
+        "tone must be one of: neutral, question, energetic, sad, soft.\n"
+    )
+    return base + mode_rules + output_rule
+
+
+def _translation_user_payload(
+    batch: list[ASRSegment],
+    context_before: list[ASRSegment] | None = None,
+    context_after: list[ASRSegment] | None = None,
+) -> str:
+    mode = _translation_mode()
+    items: list[dict[str, Any]] = []
+    for segment in batch:
+        item: dict[str, Any] = {
+            "index": segment.index,
+            "start": segment.start,
+            "end": segment.end,
+            "duration": round(_segment_duration(segment), 3),
+            "text_zh": segment.text_zh,
+        }
+        if mode == "dubbing":
+            item["max_chars"] = _max_chars_for_segment(segment)
+        items.append(item)
+
+    glossary = [
+        {"zh": zh, "vi": vi}
+        for zh, vi in _translation_glossary().items()
+        if any(zh in segment.text_zh for segment in batch)
+    ]
+    payload = {
+        "task": "translate_current_batch_only",
+        "mode": mode,
+        "rules": [
+            "Translate only current_batch.",
+            "previous_context and next_context are for context only; do not output them.",
+            "Keep every index exactly once.",
+            "Do not add, merge, remove, or reorder lines.",
+            "No meta replies. No review placeholders.",
+            "Infer OCR/ASR errors from context.",
+        ],
+        "forbidden_outputs": [
+            "C\u1ea7n xem l\u1ea1i",
+            "B\u1ea1n vui l\u00f2ng cung c\u1ea5p",
+            "Mong b\u1ea1n cung c\u1ea5p",
+            "Kh\u00f4ng c\u00f3 c\u00e2u ti\u1ebfng",
+            "C\u00e2u ti\u1ebfng Vi\u1ec7t:",
+            "L\u01b0u \u00fd:",
+            "N\u1ebfu b\u1ea1n c\u00f3 th\u00eam th\u00f4ng tin",
+        ],
+        "previous_context": [
+            {"index": segment.index, "text_zh": segment.text_zh}
+            for segment in (context_before or [])
+        ],
+        "current_batch": items,
+        "next_context": [
+            {"index": segment.index, "text_zh": segment.text_zh}
+            for segment in (context_after or [])
+        ],
+        "glossary": glossary,
+        "output_schema": {
+            "translations": [
+                {"index": 0, "text_vi": "b\u1ea3n d\u1ecbch ti\u1ebfng Vi\u1ec7t", "tone": "neutral"}
+            ]
+        },
+    }
+    return json.dumps(payload, ensure_ascii=False)
 
 
 def _json_from_text(text: str) -> Any:
@@ -805,8 +1064,8 @@ def _parse_translation_payload(text: str, batch: list[ASRSegment]) -> list[Trans
             tone = "neutral"
         max_chars = _max_chars_for_segment(segment)
         original_length = len(text_vi)
-        text_vi = shorten_translation(text_vi, max_chars)
-        if len(text_vi) < original_length:
+        text_vi = _finalize_translation_text(segment, text_vi)
+        if _translation_mode() == "dubbing" and len(text_vi) < original_length:
             logger.info(
                 "segment %s shortened from %s to %s chars (max_chars=%s, zh='%s')",
                 segment.index,
@@ -826,6 +1085,7 @@ async def _translate_with_ollama(
     batch: list[ASRSegment],
     *,
     context_before: list[ASRSegment] | None = None,
+    context_after: list[ASRSegment] | None = None,
     model: str | None = None,
     temperature: float | None = None,
 ) -> list[TranslationSegment]:
@@ -841,7 +1101,14 @@ async def _translate_with_ollama(
             resolved_model,
             [
                 {"role": "system", "content": _translation_system_prompt()},
-                {"role": "user", "content": _translation_user_payload(batch, context_before=context_before)},
+                {
+                    "role": "user",
+                    "content": _translation_user_payload(
+                        batch,
+                        context_before=context_before,
+                        context_after=context_after,
+                    ),
+                },
             ],
             json_format=True,
             temperature=temperature,
@@ -992,11 +1259,19 @@ async def _translate_with_openrouter(
     batch: list[ASRSegment],
     *,
     context_before: list[ASRSegment] | None = None,
+    context_after: list[ASRSegment] | None = None,
 ) -> list[TranslationSegment]:
     content = await _openrouter_chat_content(
         [
             {"role": "system", "content": _translation_system_prompt()},
-            {"role": "user", "content": _translation_user_payload(batch, context_before=context_before)},
+            {
+                "role": "user",
+                "content": _translation_user_payload(
+                    batch,
+                    context_before=context_before,
+                    context_after=context_after,
+                ),
+            },
         ],
         json_format=True,
         max_tokens=_env_int("OPENROUTER_MAX_TOKENS", 2048),
@@ -1057,6 +1332,7 @@ async def _translate_with_deepseek(
     batch: list[ASRSegment],
     *,
     context_before: list[ASRSegment] | None = None,
+    context_after: list[ASRSegment] | None = None,
 ) -> list[TranslationSegment]:
     model = os.getenv("DEEPSEEK_MODEL", "deepseek-v4-flash").strip() or "deepseek-v4-flash"
     timeout = _env_float("DEEPSEEK_TRANSLATE_TIMEOUT", 60.0)
@@ -1067,7 +1343,14 @@ async def _translate_with_deepseek(
         "model": model,
         "messages": [
             {"role": "system", "content": _translation_system_prompt()},
-            {"role": "user", "content": _translation_user_payload(batch, context_before=context_before)},
+            {
+                "role": "user",
+                "content": _translation_user_payload(
+                    batch,
+                    context_before=context_before,
+                    context_after=context_after,
+                ),
+            },
         ],
         "temperature": temperature,
         "response_format": {"type": "json_object"},
@@ -1125,11 +1408,16 @@ async def _repair_deepseek_translation(
         + f"Cau can dich: {segment.text_zh}\n"
         + _context_text("Ngu canh sau", after)
     )
+    length_rule = (
+        f"Gioi han {max_chars} ky tu. "
+        if _translation_mode() == "dubbing"
+        else "Uu tien dich du nghia, tu nhien; khong ep ngan theo gioi han ky tu. "
+    )
     prompt = (
         "Dich cau tieng Trung sau sang tieng Viet tu nhien cho long tieng phim ngan web drama "
         "the loai xuyen khong/he thong. "
-        f"Gioi han {max_chars} ky tu. "
-        "Dung dung thuat ngu: xuyen khong, he thong, ban tay vang, trung sinh. "
+        + length_rule
+        + "Dung dung thuat ngu: xuyen khong, he thong, ban tay vang, trung sinh. "
         "Chi tra ve ban dich tieng Viet, khong giai thich, khong markdown, khong chu Trung. "
         "Neu ban dich day du qua dai, hay rut gon nhung van giu dung nghia; khong cat giua tu hoac giua y.\n"
         + context_text
@@ -1161,7 +1449,7 @@ async def _repair_deepseek_translation(
     text_vi = _clean_repair_text(str(message.get("content") or "")).strip('"').strip("'")
     if not text_vi:
         raise TranslationError(f"deepseek_repair_empty_for_segment_{segment.index}")
-    repaired = TranslationSegment(segment.index, segment.text_zh, shorten_translation(text_vi, max_chars))
+    repaired = TranslationSegment(segment.index, segment.text_zh, _finalize_translation_text(segment, text_vi))
     validate_translations_for_tts([repaired])
     return repaired
 
@@ -1184,11 +1472,16 @@ async def _repair_openrouter_translation(
         + f"Cau can dich: {segment.text_zh}\n"
         + _context_text("Ngu canh sau", after)
     )
+    length_rule = (
+        f"Gioi han {max_chars} ky tu. "
+        if _translation_mode() == "dubbing"
+        else "Uu tien dich du nghia, tu nhien; khong ep ngan theo gioi han ky tu. "
+    )
     prompt = (
         "Ban la dich gia phim ngan Trung Quoc sang tieng Viet, the loai he thong/xuyen khong/anime. "
         "Dich cau sau thanh mot cau tieng Viet tu nhien de long tieng, khong dich sat chu. "
-        f"Gioi han {max_chars} ky tu. "
-        "Dung dung thuat ngu: xuyen khong, he thong, ban tay vang, trung sinh. "
+        + length_rule
+        + "Dung dung thuat ngu: xuyen khong, he thong, ban tay vang, trung sinh. "
         "Chi tra ve ban dich tieng Viet, khong giai thich, khong markdown, khong chu Trung. "
         "Neu ban dich day du qua dai, hay rut gon nhung van giu dung nghia; khong cat giua tu hoac giua y.\n"
         + context_text
@@ -1201,7 +1494,7 @@ async def _repair_openrouter_translation(
     text_vi = _clean_repair_text(content).strip('"').strip("'")
     if not text_vi:
         raise TranslationError(f"openrouter_repair_empty_for_segment_{segment.index}")
-    repaired = TranslationSegment(segment.index, segment.text_zh, shorten_translation(text_vi, max_chars))
+    repaired = TranslationSegment(segment.index, segment.text_zh, _finalize_translation_text(segment, text_vi))
     validate_translations_for_tts([repaired])
     return repaired
 
@@ -1274,7 +1567,7 @@ async def _repair_ollama_translation(
     text_vi = _clean_repair_text(content).strip('"').strip("'")
     if not text_vi:
         raise TranslationError(f"translation_repair_empty_for_segment_{segment.index}")
-    text_vi = shorten_translation(text_vi, _max_chars_for_segment(segment))
+    text_vi = _finalize_translation_text(segment, text_vi)
     repaired = TranslationSegment(segment.index, segment.text_zh, text_vi)
     try:
         validate_translations_for_tts([repaired])
@@ -1417,7 +1710,7 @@ async def _complete_openrouter_translations(
                 logger.warning("OpenRouter repair failed for segment %s: %s", index, _exception_message(exc))
 
             if _allow_generic_translation_repair():
-                fallback = shorten_translation(_generic_translation_repair_text_for_segment(segment), _max_chars_for_segment(segment))
+                fallback = _finalize_translation_text(segment, _generic_translation_repair_text_for_segment(segment))
                 by_index[index] = TranslationSegment(index, segment.text_zh, fallback)
             else:
                 raise TranslationError(f"repair_exhausted_all_options_for_segment_{index}")
@@ -1478,7 +1771,7 @@ async def _complete_deepseek_translations(
             logger.warning("DeepSeek repair failed for segment %s: %s", index, _exception_message(exc))
 
         if _allow_generic_translation_repair():
-            fallback = shorten_translation(_generic_translation_repair_text_for_segment(segment), _max_chars_for_segment(segment))
+            fallback = _finalize_translation_text(segment, _generic_translation_repair_text_for_segment(segment))
             by_index[index] = TranslationSegment(index, segment.text_zh, fallback)
         else:
             raise TranslationError(f"repair_exhausted_deepseek_segment_{index}")
@@ -1540,12 +1833,17 @@ async def _translate_provider_batch(
     *,
     provider: str,
     previous_context: list[ASRSegment],
+    next_context: list[ASRSegment],
 ) -> list[TranslationSegment]:
     if provider == "offline":
         return _offline_translate_batch(batch)
     if provider == "ollama":
         try:
-            translated = await _translate_with_ollama(batch, context_before=previous_context)
+            translated = await _translate_with_ollama(
+                batch,
+                context_before=previous_context,
+                context_after=next_context,
+            )
         except Exception as exc:
             logger.warning("Ollama batch translate failed; repairing per segment: %s", _exception_message(exc))
             if _translation_escalation_enabled():
@@ -1554,10 +1852,18 @@ async def _translate_provider_batch(
                 translated = [await _repair_ollama_translation(segment) for segment in batch]
         return await _complete_ollama_translations(batch, translated)
     if provider == "deepseek":
-        translated = await _translate_with_deepseek(batch, context_before=previous_context)
+        translated = await _translate_with_deepseek(
+            batch,
+            context_before=previous_context,
+            context_after=next_context,
+        )
         return await _complete_deepseek_translations(batch, translated)
     if provider == "openrouter":
-        translated = await _translate_with_openrouter(batch, context_before=previous_context)
+        translated = await _translate_with_openrouter(
+            batch,
+            context_before=previous_context,
+            context_after=next_context,
+        )
         return await _complete_openrouter_translations(batch, translated)
     raise TranslationError(f"unsupported_translation_provider:{provider}")
 
@@ -1568,6 +1874,7 @@ async def _fallback_translate_batch(
     provider: str,
     fallback_provider: str,
     previous_context: list[ASRSegment],
+    next_context: list[ASRSegment],
     batch_timeout: float,
 ) -> list[TranslationSegment]:
     if not fallback_provider or fallback_provider == provider:
@@ -1579,10 +1886,101 @@ async def _fallback_translate_batch(
         batch,
         provider=fallback_provider,
         previous_context=previous_context,
+        next_context=next_context,
     )
     if batch_timeout > 0:
         return await asyncio.wait_for(fallback_operation, timeout=batch_timeout)
     return await fallback_operation
+
+
+async def _translate_batch_with_retry(
+    batch: list[ASRSegment],
+    *,
+    provider: str,
+    fallback_provider: str,
+    previous_context: list[ASRSegment],
+    next_context: list[ASRSegment],
+    batch_timeout: float,
+    batch_number: int,
+    total_batches: int,
+    first_index: int | str,
+    last_index: int | str,
+) -> list[TranslationSegment]:
+    last_error: Exception | None = None
+    for attempt in range(_translation_retry_count() + 1):
+        try:
+            try:
+                translate_operation = _translate_provider_batch(
+                    batch,
+                    provider=provider,
+                    previous_context=previous_context,
+                    next_context=next_context,
+                )
+                if batch_timeout > 0:
+                    translated = await asyncio.wait_for(translate_operation, timeout=batch_timeout)
+                else:
+                    translated = await translate_operation
+            except asyncio.TimeoutError as exc:
+                error = (
+                    f"batch_translate_timeout after {batch_timeout:g}s "
+                    f"(batch={batch_number}/{total_batches}, segments={first_index}-{last_index}, provider={provider})"
+                )
+                logger.error(error)
+                try:
+                    translated = await _fallback_translate_batch(
+                        batch,
+                        provider=provider,
+                        fallback_provider=fallback_provider,
+                        previous_context=previous_context,
+                        next_context=next_context,
+                        batch_timeout=batch_timeout,
+                    )
+                except Exception as fallback_exc:
+                    if _allow_placeholder_translation():
+                        translated = _offline_translate_batch(batch)
+                    else:
+                        raise TranslationError(
+                            f"{error}; fallback_failed:{_exception_message(fallback_exc)}"
+                        ) from fallback_exc
+                if translated is None:
+                    raise TranslationError(error) from exc
+            except Exception as exc:
+                try:
+                    translated = await _fallback_translate_batch(
+                        batch,
+                        provider=provider,
+                        fallback_provider=fallback_provider,
+                        previous_context=previous_context,
+                        next_context=next_context,
+                        batch_timeout=batch_timeout,
+                    )
+                except Exception as fallback_exc:
+                    if _allow_placeholder_translation():
+                        translated = _offline_translate_batch(batch)
+                    else:
+                        raise TranslationError(
+                            f"translation_failed:{_exception_message(exc)}; "
+                            f"fallback_failed:{_exception_message(fallback_exc)}"
+                        ) from fallback_exc
+
+            translated = await _repair_with_escalation(batch, translated, primary_provider=provider)
+            validate_translations_for_tts(translated)
+            if _has_repeated_translation_run(translated):
+                raise TranslationError("repeated_translation_run")
+            return translated
+        except Exception as exc:
+            last_error = exc
+            if attempt >= _translation_retry_count():
+                raise
+            logger.warning(
+                "Dich batch %s/%s that bai lan %s/%s: %s. Thu lai.",
+                batch_number,
+                total_batches,
+                attempt + 1,
+                _translation_retry_count() + 1,
+                _exception_message(exc),
+            )
+    raise TranslationError(f"translation_batch_failed:{_exception_message(last_error or TranslationError('unknown'))}")
 
 
 async def _repair_with_escalation(
@@ -1647,7 +2045,7 @@ async def _repair_with_escalation(
 
         if repaired is None:
             if _allow_generic_translation_repair():
-                fallback = shorten_translation(_generic_translation_repair_text(), _max_chars_for_segment(segment))
+                fallback = _finalize_translation_text(segment, _generic_translation_repair_text_for_segment(segment))
                 repaired = TranslationSegment(index, segment.text_zh, fallback)
                 logger.warning("Generic fallback segment %s: '%s'", index, segment.text_zh[:30])
             else:
@@ -1680,10 +2078,13 @@ async def translate_segments(
 
         reset_session()
     results: list[TranslationSegment] = []
-    previous_context: list[ASRSegment] = []
+    context_window = _env_int("CN2VN_TRANSLATION_CONTEXT_WINDOW", 10)
     total_batches = (len(segments) + resolved_batch_size - 1) // resolved_batch_size if segments else 0
     for offset in range(0, len(segments), resolved_batch_size):
         batch = segments[offset : offset + resolved_batch_size]
+        end = min(offset + resolved_batch_size, len(segments))
+        previous_context = segments[max(0, offset - context_window) : offset]
+        next_context = segments[end : min(len(segments), end + context_window)]
         batch_number = (offset // resolved_batch_size) + 1
         first_index = batch[0].index if batch else "-"
         last_index = batch[-1].index if batch else "-"
@@ -1720,59 +2121,19 @@ async def translate_segments(
                 "last_index": last_index,
             },
         )
-        try:
-            translate_operation = _translate_provider_batch(
-                batch,
-                provider=provider,
-                previous_context=previous_context,
-            )
-            if batch_timeout > 0:
-                translated = await asyncio.wait_for(translate_operation, timeout=batch_timeout)
-            else:
-                translated = await translate_operation
-        except asyncio.TimeoutError as exc:
-            error = (
-                f"batch_translate_timeout after {batch_timeout:g}s "
-                f"(batch={batch_number}/{total_batches}, segments={first_index}-{last_index}, provider={provider})"
-            )
-            logger.error(error)
-            try:
-                translated = await _fallback_translate_batch(
-                    batch,
-                    provider=provider,
-                    fallback_provider=fallback_provider,
-                    previous_context=previous_context,
-                    batch_timeout=batch_timeout,
-                )
-            except Exception as fallback_exc:
-                if _allow_placeholder_translation():
-                    translated = _offline_translate_batch(batch)
-                else:
-                    raise TranslationError(
-                        f"{error}; fallback_failed:{_exception_message(fallback_exc)}"
-                    ) from fallback_exc
-            if translated is None:
-                raise TranslationError(error) from exc
-        except Exception as exc:
-            try:
-                translated = await _fallback_translate_batch(
-                    batch,
-                    provider=provider,
-                    fallback_provider=fallback_provider,
-                    previous_context=previous_context,
-                    batch_timeout=batch_timeout,
-                )
-            except Exception as fallback_exc:
-                if _allow_placeholder_translation():
-                    translated = _offline_translate_batch(batch)
-                else:
-                    raise TranslationError(
-                        f"translation_failed:{_exception_message(exc)}; fallback_failed:{_exception_message(fallback_exc)}"
-                    ) from fallback_exc
-        translated = await _repair_with_escalation(batch, translated, primary_provider=provider)
-        validate_translations_for_tts(translated)
+        translated = await _translate_batch_with_retry(
+            batch,
+            provider=provider,
+            fallback_provider=fallback_provider,
+            previous_context=previous_context,
+            next_context=next_context,
+            batch_timeout=batch_timeout,
+            batch_number=batch_number,
+            total_batches=total_batches,
+            first_index=first_index,
+            last_index=last_index,
+        )
         results.extend(translated)
-        previous_context = batch[-3:]
         logger.info(
             "Dịch xong batch %s/%s, đã có %s/%s đoạn.",
             batch_number,

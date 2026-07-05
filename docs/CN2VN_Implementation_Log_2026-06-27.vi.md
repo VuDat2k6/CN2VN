@@ -1643,3 +1643,45 @@ Bản gốc được giữ lại để bảo toàn chi tiết kỹ thuật và k
     - `[83] 夫君大君，阿遥他开窍了 => Phu quân, A Dao khai.`
     - `[189] 筑道基，消耗您已获得完超级道基就我这灵气量 => Với lượng linh khí này của ta.`
   - Kết luận: fix repair-order đã giảm mạnh hallucination/placeholder, nhưng vẫn cần sửa tiếp logic `shorten_translation`/giới hạn độ dài để tránh cắt cụt ý.
+
+## 2026-07-05  - Cải thiện ngữ cảnh dịch và tách subtitle/dubbing mode
+
+- Mục tiêu:
+  - Giảm lỗi dịch cụt nghĩa do prompt quá thiên về dubbing/TTS.
+  - Giảm override nguyên câu dài gây sai ngữ cảnh.
+  - Cho model thấy cả ngữ cảnh trước và sau của batch.
+  - Chặn output meta kiểu `Cần xem lại`, `Bạn vui lòng cung cấp`, `Câu tiếng Việt:`.
+- Thay đổi chính:
+  - `apps/api-python/pipeline/translate.py`
+    - Thêm `CN2VN_TRANSLATION_MODE` với 2 mode:
+      - `subtitle`: mặc định, ưu tiên đủ nghĩa và tự nhiên.
+      - `dubbing`: chỉ khi cần ép `max_chars` cho TTS.
+    - Ghi đè `SHORT_ZH_TRANSLATION_OVERRIDES` bằng danh sách tối giản, chỉ giữ câu ngắn chắc nghĩa.
+    - Mở rộng `OCR_CORRECTION_MAP` bằng các lỗi OCR có độ chắc cao.
+    - Bổ sung glossary tu tiên/huyền huyễn bằng Unicode escape để tránh mojibake.
+    - Payload dịch chuyển sang JSON có:
+      - `previous_context`
+      - `current_batch`
+      - `next_context`
+      - `forbidden_outputs`
+    - `translate_segments()` dùng `CN2VN_TRANSLATION_CONTEXT_WINDOW` để truyền ngữ cảnh trước/sau theo batch.
+    - `validate/translation_review_reasons()` bắt thêm `FORBIDDEN_META_OUTPUTS`.
+    - Thêm phát hiện lặp bản dịch liên tiếp (`repeated_translation_run`).
+    - Thêm retry cấp batch qua `CN2VN_TRANSLATION_RETRIES`.
+    - Không để generic fallback tự sinh `Cần xem lại`; nếu không có term chắc chắn thì raise để retry/fail rõ.
+    - Repair theo `subtitle` không còn ép `max_chars`; chỉ `dubbing` mới rút gọn mạnh.
+  - `.env.example`
+    - Mặc định `CN2VN_TRANSLATION_MODE=subtitle`.
+    - Tăng `CN2VN_TRANSLATE_BATCH_SIZE=40`.
+    - Tăng `CN2VN_TRANSLATION_CONTEXT_WINDOW=10`.
+    - Thêm `CN2VN_TRANSLATION_RETRIES=2`.
+    - Để `CN2VN_GENERIC_TRANSLATION_REPAIR_TEXT=` rỗng.
+  - `docs/API.md`
+    - Cập nhật cấu hình khuyến nghị và giải thích khi nào dùng `subtitle`/`dubbing`.
+- Test đã chạy:
+  - `python -m py_compile apps/api-python/pipeline/translate.py`: pass.
+  - `python -m pytest tests/unit/test_translate.py -q`: `56 passed, 5 xfailed`.
+  - `python -m pytest tests/unit/test_fastapi_db.py tests/unit/test_dubbing_tasks.py tests/unit/test_tts.py tests/unit/test_sync.py -q`: `34 passed`.
+- Ghi chú:
+  - Chưa chạy lại E2E video sau thay đổi này.
+  - Lần test tiếp theo nên so sánh `subtitle` mode trước; nếu bản dịch ổn mới làm pass rút gọn cho TTS/dubbing.
