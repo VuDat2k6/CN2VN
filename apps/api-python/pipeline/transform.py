@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 from dataclasses import dataclass
@@ -12,12 +13,12 @@ from .ffmpeg_utils import run_ffmpeg
 @dataclass(frozen=True)
 class TransformOptions:
     logo_path: Path | None = None
-    logo_position: str = "top_right"
-    logo_size: int = 64
+    logo_position: str = "content_top_right"
+    logo_size: int = 80
     channel_text: str | None = None
     channel_text_position: str = "content_top_right"
     channel_text_font_file: Path | None = None
-    channel_text_font_size: int = 22
+    channel_text_font_size: int = 24
     channel_text_font_color: str = "white@0.90"
     channel_text_box_color: str = "black@0.20"
     channel_text_box_border_width: int = 6
@@ -26,6 +27,10 @@ class TransformOptions:
     channel_text_shadow_y: int = 1
     bgm_path: Path | None = None
     subtitle_path: Path | None = None
+    source_subtitle_blur: bool = False
+    source_subtitle_blur_ratio: float = 0.12
+    source_subtitle_blur_strength: int = 10
+    source_subtitle_dim_color: str = "black@0.12"
     voiceover_audio_path: Path | None = None
     watermark_box: str | None = None
     watermark_mode: str = "delogo"
@@ -79,6 +84,8 @@ def apply_standard_transform(input_video: Path, output_video: Path, options: Tra
         if options.channel_text:
             current = _apply_channel_text(current, temp_dir / "02_channel_text.mp4", options)
         if options.subtitle_path:
+            if options.source_subtitle_blur:
+                current = _apply_source_subtitle_blur(current, temp_dir / "02_subtitle_blur.mp4", options)
             current = _burn_subtitle(current, temp_dir / "03_subtitle.mp4", options.subtitle_path)
         _mux_audio_and_bgm(current, output_video, options)
         return output_video
@@ -103,6 +110,7 @@ def _apply_pillarbox(input_video: Path, output_video: Path, options: TransformOp
 
 def _logo_overlay_expr(position: str, margin: int = 16, pillarbox_width_each_side: int = 60) -> str:
     side = pillarbox_width_each_side
+    margin = _env_int("CN2VN_CHANNEL_LOGO_MARGIN", margin)
     positions = {
         "top_right": f"W-w-{margin}:{margin}",
         "top_left": f"{margin}:{margin}",
@@ -143,6 +151,7 @@ def _apply_logo(
 
 def _text_overlay_expr(position: str, margin: int = 16, pillarbox_width_each_side: int = 60) -> tuple[str, str]:
     side = pillarbox_width_each_side
+    margin = _env_int("CN2VN_CHANNEL_TEXT_MARGIN", margin)
     positions = {
         "top_right": (f"W-text_w-{margin}", f"{margin}"),
         "top_left": (f"{margin}", f"{margin}"),
@@ -160,6 +169,16 @@ def _text_overlay_expr(position: str, margin: int = 16, pillarbox_width_each_sid
 
 def _escape_filter_value(value: str) -> str:
     return value.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
 
 
 def _escape_drawtext_path(path: Path) -> str:
@@ -277,6 +296,28 @@ def _apply_watermark_removal(input_video: Path, output_video: Path, options: Tra
         ])
     else:
         raise ValueError(f"unsupported_watermark_mode:{options.watermark_mode}")
+    return output_video
+
+
+def _apply_source_subtitle_blur(input_video: Path, output_video: Path, options: TransformOptions) -> Path:
+    ratio = max(0.05, min(0.45, options.source_subtitle_blur_ratio))
+    blur = max(1, min(40, options.source_subtitle_blur_strength))
+    y_expr = f"ih*(1-{ratio:.4f})"
+    h_expr = f"ih*{ratio:.4f}"
+    filter_arg = (
+        f"[0:v]crop=iw:{h_expr}:0:{y_expr},boxblur={blur}:2[subblur];"
+        f"[0:v][subblur]overlay=0:H-h,"
+        f"drawbox=x=0:y={y_expr}:w=iw:h={h_expr}:color={options.source_subtitle_dim_color}:t=fill"
+    )
+    run_ffmpeg([
+        "-i",
+        str(input_video),
+        "-filter_complex",
+        filter_arg,
+        "-c:a",
+        "copy",
+        str(output_video),
+    ])
     return output_video
 
 

@@ -25,6 +25,7 @@ class ASRSettings:
     model_name: str
     device: str
     compute_type: str
+    initial_prompt: str
 
 
 def asr_settings() -> ASRSettings:
@@ -32,6 +33,7 @@ def asr_settings() -> ASRSettings:
         model_name=os.getenv("WHISPER_MODEL", "large-v2"),
         device=os.getenv("WHISPER_DEVICE", "auto"),
         compute_type=os.getenv("WHISPER_COMPUTE_TYPE", "default"),
+        initial_prompt=os.getenv("WHISPER_INITIAL_PROMPT", ""),
     )
 
 
@@ -40,6 +42,7 @@ def transcribe(
     model_name: str | None = None,
     device: str | None = None,
     compute_type: str | None = None,
+    initial_prompt: str | None = None,
 ) -> list[ASRSegment]:
     """Transcribe Chinese audio with faster-whisper word timestamps enabled."""
     from faster_whisper import WhisperModel
@@ -48,6 +51,7 @@ def transcribe(
     resolved_model = model_name or settings.model_name
     resolved_device = device or settings.device
     resolved_compute_type = compute_type or settings.compute_type
+    resolved_initial_prompt = settings.initial_prompt if initial_prompt is None else initial_prompt
 
     model_kwargs = {}
     if resolved_device and resolved_device != "auto":
@@ -60,6 +64,8 @@ def transcribe(
         str(audio_path),
         language="zh",
         word_timestamps=True,
+        vad_filter=True,
+        initial_prompt=resolved_initial_prompt or None,
     )
     segments: list[ASRSegment] = []
     for index, segment in enumerate(raw_segments):

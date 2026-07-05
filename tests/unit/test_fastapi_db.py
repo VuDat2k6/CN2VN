@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import uuid
 import os
+import json
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -78,6 +80,51 @@ def test_transcript_patch_updates_db() -> None:
     assert response.status_code == 200
     assert response.json()["data"]["text_vi"] == "Xin chao"
     assert response.json()["data"]["is_edited"] is True
+
+
+def test_transcript_endpoint_falls_back_to_processing_json() -> None:
+    api = client()
+    job_id = uuid.uuid4()
+    work_dir = Path("storage") / "processing" / str(job_id)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    (work_dir / "transcript_segments.json").write_text(
+        json.dumps([{"index": 0, "start": 1.0, "end": 2.0, "text_zh": "你好", "confidence": 0.9}], ensure_ascii=False),
+        encoding="utf-8",
+    )
+    (work_dir / "translations.json").write_text(
+        json.dumps([{"index": 0, "text_zh": "你好", "text_vi": "Xin chào"}], ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    response = api.get(f"/jobs/{job_id}/transcript")
+
+    assert response.status_code == 200
+    assert response.json()["data"][0]["segment_index"] == 0
+    assert response.json()["data"][0]["text_zh"] == "你好"
+    assert response.json()["data"][0]["text_vi"] == "Xin chào"
+
+
+def test_transcript_endpoint_marks_translation_review_flags() -> None:
+    api = client()
+    job_id = uuid.uuid4()
+    work_dir = Path("storage") / "processing" / str(job_id)
+    work_dir.mkdir(parents=True, exist_ok=True)
+    (work_dir / "transcript_segments.json").write_text(
+        json.dumps([{"index": 5, "start": 1.0, "end": 2.0, "text_zh": "hello", "confidence": 0.9}], ensure_ascii=False),
+        encoding="utf-8",
+    )
+    (work_dir / "translations.json").write_text(
+        json.dumps([{"index": 5, "text_zh": "hello", "text_vi": "[VI]"}], ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    response = api.get(f"/jobs/{job_id}/transcript")
+
+    assert response.status_code == 200
+    item = response.json()["data"][0]
+    assert item["needs_review"] is True
+    assert "placeholder_marker" in item["review_reasons"]
+    assert "unusable_translation" in item["review_reasons"]
 
 
 def test_series_create_and_list() -> None:

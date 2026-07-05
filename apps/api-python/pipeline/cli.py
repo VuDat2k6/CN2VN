@@ -89,7 +89,11 @@ async def run_pipeline(args: argparse.Namespace) -> Path:
     if args.resume and transcript_vi_json.exists():
         translations = _load_translations(transcript_vi_json, segments)
     else:
-        translations = await translate_segments(segments, provider=args.llm)
+        translations = await translate_segments(
+            segments,
+            provider=args.llm,
+            batch_size=args.translate_batch_size,
+        )
         _write_json(transcript_vi_json, [asdict(item) for item in translations])
 
     transcript_path = output_dir / "transcript_vi.txt"
@@ -172,6 +176,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", required=True)
     parser.add_argument("--model", default="large-v2")
     parser.add_argument("--llm", default="ollama")
+    parser.add_argument(
+        "--translate-batch-size",
+        type=int,
+        default=None,
+        help="Number of segments per translation batch; defaults to CN2VN_TRANSLATE_BATCH_SIZE.",
+    )
     parser.add_argument("--bg-mode", choices=["duck", "demucs", "none"], default="duck")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--logo-path", type=Path, default=PROJECT_ROOT / "assets" / "logo.png")

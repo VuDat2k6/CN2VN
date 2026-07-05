@@ -27,9 +27,13 @@ export type TranscriptSource = "asr" | "ocr" | "hybrid";
 export type TranscriptSegment = {
   id?: string;
   segment_index: number;
+  start_time?: number | string;
+  end_time?: number | string;
   text_zh: string;
-  text_vi: string;
+  text_vi?: string | null;
   is_edited?: boolean;
+  needs_review?: boolean;
+  review_reasons?: string[];
 };
 
 export type Source = {

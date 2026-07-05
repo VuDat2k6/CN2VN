@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import re
+import json
 import shutil
 import tempfile
 from dataclasses import dataclass
@@ -99,6 +100,10 @@ def _read_with_paddleocr(reader: Any, image_path: Path) -> tuple[str, float]:
 
 def _extract_subtitle_frames(video_path: Path, frame_dir: Path, settings: OCRSettings) -> list[Path]:
     frame_dir.mkdir(parents=True, exist_ok=True)
+    existing_frames = sorted(frame_dir.glob("frame_*.png"))
+    if existing_frames and os.getenv("CN2VN_OCR_REUSE_FRAMES", "true").lower() in {"1", "true", "yes", "on"}:
+        print(f"OCR: dùng lại {len(existing_frames)} frame đã trích xuất trong {frame_dir}")
+        return existing_frames
     ratio = max(0.1, min(1.0, settings.crop_bottom_ratio))
     run_ffmpeg([
         "-i",
@@ -170,13 +175,39 @@ def extract_ocr_segments(video_path: Path, output_dir: Path | None = None, setti
 
     temp_root = Path(tempfile.mkdtemp(prefix="cn2vn-ocr-")) if output_dir is None else output_dir
     frame_dir = temp_root / "frames"
+    frame_results_path = temp_root / "ocr_frame_results.json"
+    segments_path = temp_root / "ocr_segments.json"
     try:
+        if output_dir is not None and segments_path.exists() and segments_path.stat().st_size > 0:
+            cached_segments = json.loads(segments_path.read_text(encoding="utf-8"))
+            print(f"OCR: dùng cache {len(cached_segments)} segment từ {segments_path}")
+            return [ASRSegment(**segment) for segment in cached_segments]
         frames = _extract_subtitle_frames(video_path, frame_dir, resolved)
         results: list[OCRFrameResult] = []
-        for index, frame in enumerate(frames):
+        for index, frame in enumerate(frames, start=1):
             text, confidence = read_frame(frame)
-            results.append(OCRFrameResult(time=_frame_time(index, resolved), text=text, confidence=confidence))
-        return _merge_frame_results(results, resolved)
+            results.append(OCRFrameResult(time=_frame_time(index - 1, resolved), text=text, confidence=confidence))
+            if output_dir is not None and (index == 1 or index == len(frames) or index % 25 == 0):
+                progress = {
+                    "frames_done": index,
+                    "frames_total": len(frames),
+                    "latest_frame": frame.name,
+                }
+                (temp_root / "ocr_progress.json").write_text(json.dumps(progress, ensure_ascii=False, indent=2), encoding="utf-8")
+                print(f"OCR: đã đọc {index}/{len(frames)} frame")
+        if output_dir is not None:
+            frame_results_path.write_text(
+                json.dumps([result.__dict__ for result in results], ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        segments = _merge_frame_results(results, resolved)
+        if output_dir is not None:
+            segments_path.write_text(
+                json.dumps([segment.__dict__ for segment in segments], ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+        print(f"OCR: hoàn tất {len(frames)} frame, tạo {len(segments)} segment")
+        return segments
     finally:
         if output_dir is None:
             shutil.rmtree(temp_root, ignore_errors=True)

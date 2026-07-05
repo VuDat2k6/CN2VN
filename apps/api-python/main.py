@@ -144,18 +144,85 @@ def setup_status() -> dict:
 
     llm_provider = os.getenv("LLM_PROVIDER", "offline").strip().lower()
     ollama_base = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
-    ollama_model = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
-    if llm_provider == "ollama":
+    ollama_model = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+
+    def ollama_setup_item(key: str = "ollama", label: str = "Ollama model", required: bool = True) -> dict:
         ollama_tags = http_json(f"{ollama_base}/api/tags")
         model_names = {model.get("name") for model in (ollama_tags or {}).get("models", []) if isinstance(model, dict)}
         if ollama_tags is None:
-            items.append(setup_item("ollama", "Ollama", "error", f"Ollama API not reachable at {ollama_base}"))
-        elif ollama_model not in model_names:
-            items.append(setup_item("ollama", "Ollama model", "error", f"{ollama_model} is not pulled. Available: {', '.join(sorted(model_names)) or 'none'}"))
-        else:
-            items.append(setup_item("ollama", "Ollama model", "ok", f"{ollama_model} ready at {ollama_base}"))
+            return setup_item(key, "Ollama", "error", f"Ollama API not reachable at {ollama_base}", required=required)
+        if ollama_model not in model_names:
+            return setup_item(
+                key,
+                label,
+                "error",
+                f"{ollama_model} is not pulled. Available: {', '.join(sorted(model_names)) or 'none'}",
+                required=required,
+            )
+        return setup_item(key, label, "ok", f"{ollama_model} ready at {ollama_base}", required=required)
+
+    if llm_provider == "ollama":
+        items.append(ollama_setup_item())
     elif llm_provider == "offline":
         items.append(setup_item("llm_offline", "LLM", "warning", "LLM_PROVIDER=offline is only suitable for tests/local dry runs.", required=False))
+    elif llm_provider == "deepseek":
+        deepseek_model = os.getenv("DEEPSEEK_MODEL", "deepseek-v4-flash")
+        fallback_provider = os.getenv("CN2VN_TRANSLATION_FALLBACK", "offline").strip().lower()
+        if os.getenv("DEEPSEEK_API_KEY", "").strip():
+            items.append(setup_item("deepseek", "DeepSeek API", "ok", f"{deepseek_model} configured."))
+        elif fallback_provider == "ollama":
+            items.append(
+                setup_item(
+                    "deepseek",
+                    "DeepSeek API",
+                    "warning",
+                    "DEEPSEEK_API_KEY is not set; translation jobs will fall back to Ollama.",
+                    required=False,
+                )
+            )
+        elif fallback_provider == "offline":
+            items.append(
+                setup_item(
+                    "deepseek",
+                    "DeepSeek API",
+                    "warning",
+                    "DEEPSEEK_API_KEY is not set; translation jobs can use offline fallback only.",
+                    required=False,
+                )
+            )
+        else:
+            items.append(setup_item("deepseek", "DeepSeek API", "error", "Set DEEPSEEK_API_KEY before using LLM_PROVIDER=deepseek."))
+        if fallback_provider == "ollama":
+            items.append(ollama_setup_item("ollama_fallback", "Ollama fallback"))
+    elif llm_provider == "openrouter":
+        openrouter_model = os.getenv("OPENROUTER_MODEL", "google/gemma-4-31b-it:free")
+        fallback_provider = os.getenv("CN2VN_TRANSLATION_FALLBACK", "offline").strip().lower()
+        if os.getenv("OPENROUTER_API_KEY", "").strip():
+            items.append(setup_item("openrouter", "OpenRouter API", "ok", f"{openrouter_model} configured."))
+        elif fallback_provider == "ollama":
+            items.append(
+                setup_item(
+                    "openrouter",
+                    "OpenRouter API",
+                    "warning",
+                    "OPENROUTER_API_KEY is not set; translation jobs will fall back to Ollama.",
+                    required=False,
+                )
+            )
+        elif fallback_provider == "offline":
+            items.append(
+                setup_item(
+                    "openrouter",
+                    "OpenRouter API",
+                    "warning",
+                    "OPENROUTER_API_KEY is not set; translation jobs can use offline fallback only.",
+                    required=False,
+                )
+            )
+        else:
+            items.append(setup_item("openrouter", "OpenRouter API", "error", "Set OPENROUTER_API_KEY before using LLM_PROVIDER=openrouter."))
+        if fallback_provider == "ollama":
+            items.append(ollama_setup_item("ollama_fallback", "Ollama fallback"))
     else:
         items.append(setup_item("llm_provider", "LLM", "error", f"Unsupported LLM_PROVIDER={llm_provider}"))
 
@@ -581,12 +648,53 @@ def cancel_job(job_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
 
 @app.get("/jobs/{job_id}/transcript")
 def get_transcript(job_id: uuid.UUID, db: Session = Depends(get_db)) -> dict:
+    from pipeline.translate import TranslationSegment, translation_review_reasons
+
+    def with_review_flags(item: dict) -> dict:
+        translation = TranslationSegment(
+            index=int(item.get("segment_index", 0)),
+            text_zh=str(item.get("text_zh") or ""),
+            text_vi=str(item.get("text_vi") or ""),
+        )
+        reasons = translation_review_reasons(translation)
+        return item | {"needs_review": bool(reasons), "review_reasons": reasons}
+
     segments = db.execute(
         select(TranscriptSegment)
         .where(TranscriptSegment.job_id == job_id)
         .order_by(TranscriptSegment.segment_index.asc())
     ).scalars().all()
-    return ok([model_dict(segment) for segment in segments])
+    if segments:
+        return ok([with_review_flags(model_dict(segment)) for segment in segments])
+
+    work_dir = Path("storage") / "processing" / str(job_id)
+    transcript_path = work_dir / "transcript_segments.json"
+    translations_path = work_dir / "translations.json"
+    if not transcript_path.exists():
+        return ok([])
+    transcript_items = json.loads(transcript_path.read_text(encoding="utf-8"))
+    translation_items = []
+    if translations_path.exists():
+        translation_items = json.loads(translations_path.read_text(encoding="utf-8"))
+    translation_by_index = {int(item.get("index", -1)): item for item in translation_items}
+    return ok(
+        [
+            with_review_flags(
+                {
+                    "id": None,
+                    "job_id": str(job_id),
+                    "segment_index": int(item.get("index", offset)),
+                    "start_time": item.get("start"),
+                    "end_time": item.get("end"),
+                    "text_zh": item.get("text_zh"),
+                    "text_vi": translation_by_index.get(int(item.get("index", offset)), {}).get("text_vi"),
+                    "asr_confidence": item.get("confidence"),
+                    "is_edited": False,
+                }
+            )
+            for offset, item in enumerate(transcript_items)
+        ]
+    )
 
 
 @app.patch("/jobs/{job_id}/transcript/{seg_id}")

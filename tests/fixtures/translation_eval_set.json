@@ -1,0 +1,182 @@
+[
+  {
+    "text_zh": "没想到我穿越了",
+    "reference_vi": "Không ngờ tôi lại xuyên không",
+    "category": "thuật_ngữ"
+  },
+  {
+    "text_zh": "这个系统也太坑了",
+    "reference_vi": "Hệ thống này đúng là lừa đảo mà",
+    "category": "thuật_ngữ"
+  },
+  {
+    "text_zh": "你给我等着",
+    "reference_vi": "Mày đợi đấy",
+    "category": "khẩu_ngữ"
+  },
+  {
+    "text_zh": "走吧",
+    "reference_vi": "Đi thôi",
+    "category": "câu_cụt"
+  },
+  {
+    "text_zh": "知道了",
+    "reference_vi": "Biết rồi",
+    "category": "câu_cụt"
+  },
+  {
+    "text_zh": "你是不是疯了",
+    "reference_vi": "Mày điên rồi à",
+    "category": "nghi_vấn"
+  },
+  {
+    "text_zh": "现在有三次穿越世界的机会",
+    "reference_vi": "Bây giờ có ba cơ hội xuyên không sang thế giới khác",
+    "category": "thuật_ngữ"
+  },
+  {
+    "text_zh": "也就是说",
+    "reference_vi": "Nói cách khác",
+    "category": "câu_cụt"
+  },
+  {
+    "text_zh": "我有三条命",
+    "reference_vi": "Tôi có ba mạng",
+    "category": "khẩu_ngữ"
+  },
+  {
+    "text_zh": "这个世界没了",
+    "reference_vi": "Nếu thế giới này không còn nữa",
+    "category": "ngữ_cảnh"
+  },
+  {
+    "text_zh": "大不了换个世界",
+    "reference_vi": "Cùng lắm thì đổi sang thế giới khác",
+    "category": "khẩu_ngữ"
+  },
+  {
+    "text_zh": "而自己的金手指也很简单",
+    "reference_vi": "Bàn tay vàng của tôi cũng rất đơn giản",
+    "category": "thuật_ngữ"
+  },
+  {
+    "text_zh": "只需要我记录一些名场面",
+    "reference_vi": "Tôi chỉ cần ghi lại vài cảnh nổi tiếng",
+    "category": "ngữ_cảnh"
+  },
+  {
+    "text_zh": "或者有意思的画面",
+    "reference_vi": "Hoặc những khung hình thú vị",
+    "category": "câu_cụt"
+  },
+  {
+    "text_zh": "就能获得各种神奇小奖励",
+    "reference_vi": "Là có thể nhận được đủ loại phần thưởng kỳ diệu",
+    "category": "ngữ_cảnh"
+  },
+  {
+    "text_zh": "穿越，启动！",
+    "reference_vi": "Xuyên không, khởi động!",
+    "category": "thuật_ngữ"
+  },
+  {
+    "text_zh": "您有什么事吗",
+    "reference_vi": "Ngài có việc gì sao?",
+    "category": "xưng_hô"
+  },
+  {
+    "text_zh": "你知道这是哪吗",
+    "reference_vi": "Anh biết đây là đâu không?",
+    "category": "nghi_vấn"
+  },
+  {
+    "text_zh": "这里是泰拉",
+    "reference_vi": "Đây là Terra",
+    "category": "tên_riêng"
+  },
+  {
+    "text_zh": "老板拎出了一只长相奇特的小猴子",
+    "reference_vi": "Ông chủ xách ra một con khỉ nhỏ có dáng vẻ kỳ lạ",
+    "category": "miêu_tả"
+  },
+  {
+    "text_zh": "小猴子张牙舞爪",
+    "reference_vi": "Con khỉ nhỏ nhe nanh múa vuốt",
+    "category": "miêu_tả"
+  },
+  {
+    "text_zh": "嘴里发出古怪的音节",
+    "reference_vi": "Miệng nó phát ra những âm tiết kỳ quái",
+    "category": "miêu_tả"
+  },
+  {
+    "text_zh": "它好像在学人说话",
+    "reference_vi": "Nó giống như đang học con người nói chuyện",
+    "category": "miêu_tả"
+  },
+  {
+    "text_zh": "不好",
+    "reference_vi": "Không ổn rồi",
+    "category": "câu_cụt"
+  },
+  {
+    "text_zh": "大家赶紧逃啊",
+    "reference_vi": "Mọi người mau chạy đi",
+    "category": "khẩu_ngữ"
+  },
+  {
+    "text_zh": "所有人的目光都看向我",
+    "reference_vi": "Ánh mắt của tất cả mọi người đều đổ dồn về phía tôi",
+    "category": "miêu_tả"
+  },
+  {
+    "text_zh": "你又是谁",
+    "reference_vi": "Cậu lại là ai?",
+    "category": "nghi_vấn"
+  },
+  {
+    "text_zh": "别乱说话",
+    "reference_vi": "Đừng nói linh tinh",
+    "category": "khẩu_ngữ"
+  },
+  {
+    "text_zh": "杀猴子是犯法的",
+    "reference_vi": "Giết khỉ là phạm pháp",
+    "category": "ngữ_cảnh"
+  },
+  {
+    "text_zh": "没有买卖就没有杀害",
+    "reference_vi": "Không có mua bán thì không có sát hại",
+    "category": "thành_ngữ"
+  },
+  {
+    "text_zh": "我终于忍无可忍",
+    "reference_vi": "Cuối cùng tôi không nhịn nổi nữa",
+    "category": "khẩu_ngữ"
+  },
+  {
+    "text_zh": "它在叫妈妈",
+    "reference_vi": "Nó đang gọi mẹ",
+    "category": "ngữ_cảnh"
+  },
+  {
+    "text_zh": "我们统统都得死",
+    "reference_vi": "Tất cả chúng ta đều sẽ chết",
+    "category": "kịch_tính"
+  },
+  {
+    "text_zh": "这一下所有人都愣住了",
+    "reference_vi": "Lần này tất cả mọi người đều sững sờ",
+    "category": "miêu_tả"
+  },
+  {
+    "text_zh": "紧接着爆出了哄堂大笑",
+    "reference_vi": "Ngay sau đó cả phòng phá lên cười",
+    "category": "miêu_tả"
+  },
+  {
+    "text_zh": "我试图解救这只可怜的猿猴",
+    "reference_vi": "Tôi cố gắng cứu con vượn đáng thương này",
+    "category": "miêu_tả"
+  }
+]

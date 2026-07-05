@@ -2132,3 +2132,152 @@ Current recommendation:
 - `translategemma:4b` and `qwen3:8b` no longer fail the small benchmark after
   the parser/repair fix, but they should still be treated as experimental for
   full-video E2E because they are slower and depend on repair fallback.
+
+## P0 Quality Improvements From Spec - 2026-06-30
+
+Reason:
+
+- Applied the P0 items from `docs/CN2VN-spec-cai-tien.md` to improve transcript
+  quality, translation context, and dubbed-audio timing safety.
+
+Changes:
+
+- P0.1 ASR quality:
+  - Changed `.env` and `.env.example` from `WHISPER_MODEL=base` to
+    `WHISPER_MODEL=small`.
+  - Added `WHISPER_INITIAL_PROMPT=`.
+  - Added `initial_prompt` to `ASRSettings`.
+  - `transcribe()` now passes:
+    - `vad_filter=True`
+    - `initial_prompt=... or None`
+- P0.2 translate batch config:
+  - `translate_segments()` now reads `CN2VN_TRANSLATE_BATCH_SIZE` directly when
+    no explicit `batch_size` is passed.
+  - Added a minimum batch guard of `1`.
+  - Changed default translate batch size to `20`.
+  - Added CLI flag:
+    - `--translate-batch-size`
+  - Updated Celery translate default from `5` to `20`.
+- P0.3 translation context prompt:
+  - Updated `_translation_system_prompt()` to state that items are consecutive
+    lines from the same scene/conversation.
+  - Prompt now asks the model to keep pronouns, tone, and terminology
+    consistent across the batch and infer short fragmented lines from context.
+- P0.4 TTS overlap protection:
+  - Raised `clamp_speed_factor()` max from `1.4` to `1.6`.
+  - `build_audio_canvas()` now trims a synced TTS segment if it would overflow
+    into the next segment.
+  - Added a warning log when trimming happens.
+
+Files changed:
+
+- `apps/api-python/pipeline/asr.py`
+- `apps/api-python/pipeline/translate.py`
+- `apps/api-python/pipeline/cli.py`
+- `apps/api-python/pipeline/sync.py`
+- `apps/api-python/tasks/dubbing_tasks.py`
+- `.env`
+- `.env.example`
+- `tests/unit/test_asr.py`
+- `tests/unit/test_translate.py`
+- `tests/unit/test_sync.py`
+- `tests/e2e/test_dubbing_flow.py`
+
+Verification:
+
+- Targeted tests passed:
+  - `python -m pytest tests/unit/test_asr.py tests/unit/test_translate.py tests/unit/test_sync.py tests/e2e/test_dubbing_flow.py -q`
+  - Result: `23 passed`.
+- Translate-specific tests passed after final batch guard:
+  - `python -m pytest tests/unit/test_translate.py -q`
+  - Result: `15 passed`.
+- Compile checks passed:
+  - `python -m compileall apps/api-python/pipeline/asr.py apps/api-python/pipeline/translate.py apps/api-python/pipeline/cli.py apps/api-python/pipeline/sync.py apps/api-python/tasks/dubbing_tasks.py tests/unit/test_asr.py tests/unit/test_translate.py tests/unit/test_sync.py tests/e2e/test_dubbing_flow.py`
+- Python API restarted and health passed:
+  - `GET http://localhost:8000/health`
+- Celery restarted and inspect passed:
+  - worker online, active queue empty.
+
+Notes:
+
+- First run with `WHISPER_MODEL=small` may download the model and take longer
+  than `base`.
+- `CN2VN_TRANSLATE_BATCH_SIZE=20` improves context but may be slower on local
+  Ollama. If qwen2.5 times out on long videos, lower only the env value without
+  changing code.
+
+## Qwen3 Translation A/B Setup - 2026-06-30
+
+Reason:
+
+- Applied the supplemental Qwen3 translation spec from the attached prompt.
+- Goal: let the pipeline run and compare `qwen3:8b` against the previous
+  `qwen2.5:7b` default without losing a quick rollback path.
+
+Changes:
+
+- Confirmed installed Ollama models:
+  - `qwen3:8b`
+  - `qwen2.5:7b`
+  - `translategemma:4b`
+- Did not pull `gemma2:9b` automatically because it is optional in the spec and
+  would add a large model download.
+- Backed up the previous Qwen2.5 config:
+  - `.env.qwen25`
+- Updated `.env` and `.env.example`:
+  - `OLLAMA_MODEL=qwen3:8b`
+  - `OLLAMA_REPAIR_MODEL=qwen2.5:7b`
+  - `OLLAMA_TRANSLATE_TEMPERATURE=0.1`
+  - `OLLAMA_NUM_PREDICT=1024`
+  - `CN2VN_TRANSLATE_BATCH_SIZE=20`
+- Note: the attachment suggested `OLLAMA_REPAIR_MODEL=qwen3:8b`, but smoke
+  testing showed Qwen3 self-repair failed a basic genre-term case
+  (`穿越` missing `xuyên không`). Keeping `qwen2.5:7b` as repair fallback avoids
+  breaking the pipeline while still testing Qwen3 as the primary translator.
+- Updated `apps/api-python/pipeline/translate.py`:
+  - Added a warning log if `<think>` content leaks into an Ollama translation
+    response.
+- Added fixed comparison fixture:
+  - `tests/fixtures/translation_eval_set.json`
+  - 35 Chinese/Vietnamese reference items covering web-drama terms, short
+    reactions, dialogue, and Bilibili OCR examples.
+- Added comparison script:
+  - `scripts/compare_translation_models.py`
+  - Supports:
+    - `--models`
+    - `--repair-model`
+    - `--batch-size`
+    - `--limit`
+    - skipping missing Ollama models unless `--include-missing` is passed.
+  - Writes:
+    - `tests/fixtures/translation_comparison_result.json`
+
+Verification:
+
+- Compile passed:
+  - `python -m compileall apps/api-python/pipeline/translate.py scripts/compare_translation_models.py`
+- Translate unit tests passed:
+  - `python -m pytest tests/unit/test_translate.py -q`
+  - Result: `15 passed`.
+- Missing optional model skip passed:
+  - `python scripts/compare_translation_models.py --models gemma2:9b --limit 1 --batch-size 1`
+  - Result: skipped with `model_not_installed`.
+- Qwen3 smoke with self-repair failed:
+  - `python scripts/compare_translation_models.py --models qwen3:8b --limit 3 --batch-size 3`
+  - Error: `translation_not_vietnamese indexes=[0]`.
+  - Cause: Qwen3 returned a generic reaction and missed required genre term
+    `xuyên không` for `穿越`.
+- Qwen3 smoke with Qwen2.5 repair fallback passed:
+  - `python scripts/compare_translation_models.py --models qwen3:8b --repair-model qwen2.5:7b --limit 3 --batch-size 3`
+  - Result: `ok=true`, about `88` seconds for 3 items.
+- Python API/Celery restarted after env/code changes.
+- Setup status passed:
+  - Ollama model: `qwen3:8b ready at http://localhost:11434`
+  - Bilibili cookies ready.
+- Celery inspect passed:
+  - worker online, active queue empty.
+
+Rollback:
+
+- Restore Qwen2.5 by copying `.env.qwen25` over `.env`, then restart Python
+  API and Celery.

@@ -16,15 +16,58 @@ All FastAPI responses are wrapped as:
 
 The dubbing pipeline reads the translation provider from environment variables:
 
+- `LLM_PROVIDER=openrouter`: OpenRouter chat-completions API using `OPENROUTER_MODEL`.
+- `LLM_PROVIDER=deepseek`: DeepSeek chat-completions API using `DEEPSEEK_MODEL`.
 - `LLM_PROVIDER=ollama`: local Ollama using `OLLAMA_MODEL`.
 - `LLM_PROVIDER=offline`: local dry-run placeholder translations only.
 
-Production video jobs should use Ollama:
+Recommended hybrid setup:
+
+```env
+LLM_PROVIDER=openrouter
+OPENROUTER_API_KEY=sk-or-your-key-here
+OPENROUTER_MODEL=google/gemma-4-31b-it:free
+OPENROUTER_FALLBACK_MODELS=google/gemma-4-26b-a4b-it:free,openrouter/free
+OPENROUTER_TRANSLATE_TIMEOUT=90
+OPENROUTER_TRANSLATE_TEMPERATURE=0.1
+OPENROUTER_MAX_TOKENS=2048
+CN2VN_TRANSLATION_FALLBACK=ollama
+CN2VN_TRANSLATE_BATCH_SIZE=20
+CN2VN_BATCH_TRANSLATE_TIMEOUT=90
+CN2VN_START_OLLAMA=true
+OLLAMA_MODEL=qwen2.5:3b
+OLLAMA_REPAIR_MODEL=qwen2.5:3b
+```
+
+With this setup, OpenRouter is used first. If the API key is missing, the API
+times out, the selected free model is rate-limited, or the request fails, the
+translation batch falls back to local Ollama. OpenRouter also tries
+`OPENROUTER_FALLBACK_MODELS` before giving up. Offline placeholder fallback is
+used only when `CN2VN_ALLOW_PLACEHOLDER_TRANSLATION=true`.
+
+DeepSeek remains available as an optional paid/API provider:
+
+```env
+LLM_PROVIDER=deepseek
+DEEPSEEK_API_KEY=sk-your-key-here
+DEEPSEEK_MODEL=deepseek-v4-flash
+DEEPSEEK_TRANSLATE_TIMEOUT=60
+DEEPSEEK_THINKING=disabled
+CN2VN_TRANSLATION_FALLBACK=ollama
+```
+
+Local-only video jobs can use Ollama:
 
 ```env
 LLM_PROVIDER=ollama
-OLLAMA_MODEL=qwen2.5:7b
+OLLAMA_MODEL=qwen2.5:3b
+OLLAMA_REPAIR_MODEL=qwen2.5:3b
+CN2VN_TRANSLATION_ESCALATION=false
+CN2VN_BATCH_TRANSLATE_TIMEOUT=120
 ```
+
+DeepSeek usage is logged at the end of a translation run when the API returns
+token usage fields.
 
 ### Jobs
 

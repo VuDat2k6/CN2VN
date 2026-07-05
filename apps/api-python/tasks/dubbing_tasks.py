@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+import json
 from pathlib import Path
 from uuid import UUID
 
@@ -69,6 +70,82 @@ def _channel_logo_path() -> Path | None:
     return None
 
 
+def _should_tts_for_transcript(payload: dict) -> bool:
+    used_source = str(payload.get("transcript_source_used") or payload.get("transcript_source_requested") or "").strip().lower()
+    if used_source == "ocr" and not _env_bool("CN2VN_TTS_FOR_OCR", False):
+        return False
+    return True
+
+
+def _tts_timing_mode(payload: dict) -> str:
+    used_source = str(payload.get("transcript_source_used") or payload.get("transcript_source_requested") or "").strip().lower()
+    if used_source == "ocr":
+        return os.getenv("CN2VN_OCR_TTS_TIMING_MODE", "relaxed").strip().lower()
+    return os.getenv("CN2VN_TTS_TIMING_MODE", "fixed").strip().lower()
+
+
+def _write_silent_canvas(segments: list, output_path: Path) -> Path:
+    from pydub import AudioSegment
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    duration_ms = max(round(segment.end * 1000) for segment in segments) if segments else 100
+    AudioSegment.silent(duration=max(100, duration_ms)).export(output_path, format="wav")
+    return output_path
+
+
+def _persist_transcript_segments(job_id: str, segments: list, translations: list | None = None) -> None:
+    from sqlalchemy import delete
+
+    from database import SessionLocal
+    from models import TranscriptSegment
+
+    translation_by_index = {translation.index: translation for translation in translations or []}
+    with SessionLocal() as db:
+        db.execute(delete(TranscriptSegment).where(TranscriptSegment.job_id == UUID(job_id)))
+        for segment in segments:
+            translation = translation_by_index.get(segment.index)
+            db.add(
+                TranscriptSegment(
+                    job_id=UUID(job_id),
+                    segment_index=segment.index,
+                    start_time=segment.start,
+                    end_time=segment.end,
+                    text_zh=segment.text_zh,
+                    text_vi=translation.text_vi if translation else None,
+                    asr_confidence=segment.confidence,
+                )
+            )
+        db.commit()
+
+
+def _apply_transcript_edits(job_id: str, translations: list):
+    from database import SessionLocal
+    from models import TranscriptSegment
+    from pipeline.translate import TranslationSegment
+
+    with SessionLocal() as db:
+        rows = (
+            db.query(TranscriptSegment)
+            .filter(TranscriptSegment.job_id == UUID(job_id), TranscriptSegment.is_edited.is_(True))
+            .all()
+        )
+        edited_by_index = {
+            int(row.segment_index): str(row.text_vi or "").strip()
+            for row in rows
+            if str(row.text_vi or "").strip()
+        }
+    if not edited_by_index:
+        return translations
+    return [
+        TranslationSegment(
+            index=translation.index,
+            text_zh=translation.text_zh,
+            text_vi=edited_by_index.get(translation.index, translation.text_vi),
+        )
+        for translation in translations
+    ]
+
+
 def update_job_state(job_id: str, step: str, percent: int, status: str = "processing", error: str | None = None) -> None:
     set_job_progress(job_id, step, percent)
     try:
@@ -85,7 +162,7 @@ def update_job_state(job_id: str, step: str, percent: int, status: str = "proces
             if error:
                 job.error_message = error
                 job.error_code = f"{step.upper()}_FAILED"
-                logger.error("job_failed job_id=%s step=%s error=%s", job_id, step, error)
+                logger.error("Job thất bại job_id=%s bước=%s lỗi=%s", job_id, step, error)
             elif status in {"started", "processing", "success"}:
                 job.error_message = None
                 job.error_code = None
@@ -164,12 +241,32 @@ def asr_task(self, payload: dict, job_id: str, transcript_source: str = "hybrid"
         )
         if not choice.segments:
             raise ValueError(f"transcript_source_empty:{requested_source}")
+        work_dir = Path(payload["video_path"]).parent
         payload["segments"] = [segment.__dict__ for segment in choice.segments]
         payload["transcript_source_requested"] = choice.requested_source
         payload["transcript_source_used"] = choice.used_source
         payload["asr_confidence"] = choice.asr_confidence
         payload["ocr_confidence"] = choice.ocr_confidence
         payload["transcript_warning"] = choice.warning
+        (work_dir / "transcript_segments.json").write_text(
+            json.dumps(payload["segments"], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        (work_dir / "transcript_choice.json").write_text(
+            json.dumps(
+                {
+                    "requested_source": choice.requested_source,
+                    "used_source": choice.used_source,
+                    "asr_confidence": choice.asr_confidence,
+                    "ocr_confidence": choice.ocr_confidence,
+                    "warning": choice.warning,
+                },
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        _persist_transcript_segments(job_id, choice.segments)
         return payload
     except Exception as exc:
         update_job_state(job_id, "asr", 35, "failed", _exception_message(exc))
@@ -179,21 +276,51 @@ def asr_task(self, payload: dict, job_id: str, transcript_source: str = "hybrid"
 
 
 @celery_app.task(bind=True, max_retries=3)
-def translate_task(self, payload: dict, job_id: str, provider: str = "ollama") -> dict:
+def translate_task(
+    self,
+    payload: dict,
+    job_id: str,
+    provider: str = "ollama",
+    batch_size: int | None = None,
+) -> dict:
     """Retry strategy: LLM translation retries transient local/API errors."""
     try:
         import asyncio
 
         update_job_state(job_id, "translate", 50)
         from pipeline.asr import ASRSegment
-        from pipeline.translate import translate_segments
+        from pipeline.translate import TranslationSegment, translate_segments
 
         segments = [ASRSegment(**segment) for segment in payload["segments"]]
-        batch_size = _env_int("CN2VN_TRANSLATE_BATCH_SIZE", 5)
+        resolved_batch_size = batch_size or _env_int("CN2VN_TRANSLATE_BATCH_SIZE", 20)
+
+        def on_translate_progress(event: dict) -> None:
+            total_batches = max(1, int(event.get("total_batches") or 1))
+            batch_number = max(1, int(event.get("batch_number") or 1))
+            completed_batches = int(event.get("completed_batches") or 0)
+            if event.get("event") == "batch_done":
+                completed_batches = batch_number
+            percent = min(74, 50 + round((completed_batches / total_batches) * 24))
+            update_job_state(job_id, f"translate {min(batch_number, total_batches)}/{total_batches}", percent)
+
         payload["translations"] = [
             item.__dict__
-            for item in asyncio.run(translate_segments(segments, provider=provider, batch_size=batch_size))
+            for item in asyncio.run(
+                translate_segments(
+                    segments,
+                    provider=provider,
+                    batch_size=resolved_batch_size,
+                    progress_callback=on_translate_progress,
+                )
+            )
         ]
+        translations = [TranslationSegment(**item) for item in payload["translations"]]
+        work_dir = Path(payload["video_path"]).parent
+        (work_dir / "translations.json").write_text(
+            json.dumps(payload["translations"], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        _persist_transcript_segments(job_id, segments, translations)
         return payload
     except Exception as exc:
         update_job_state(job_id, "translate", 50, "failed", _exception_message(exc))
@@ -226,29 +353,57 @@ def tts_sync_task(
         work_dir = Path(payload["audio_path"]).parent
         segments = [ASRSegment(**segment) for segment in payload["segments"]]
         translations = [TranslationSegment(**item) for item in payload["translations"]]
+        translations = _apply_transcript_edits(job_id, translations)
+        payload["translations"] = [translation.__dict__ for translation in translations]
         original_volume_value = _clamp_volume(original_volume, _env_float("CN2VN_ORIGINAL_VOLUME", 0.15), maximum=1.5)
         dubbed_volume_value = _clamp_volume(dubbed_volume, _env_float("CN2VN_DUBBED_VOLUME", 1.0), maximum=2.0)
-        tts_segments = asyncio.run(synthesize_segments(translations, work_dir / "tts_raw", voice=voice or os.getenv("TTS_DEFAULT_VOICE", "vi-VN-HoaiMyNeural")))
-        synced = sync_tts_segments(tts_segments, segments, work_dir / "tts_synced")
-        canvas = build_audio_canvas(synced, segments, work_dir / "dubbed_canvas.wav")
-        background = prepare_background_audio(
-            Path(payload["audio_path"]),
-            work_dir / "background",
-            mode=os.getenv("CN2VN_BG_MODE", "duck"),
-            duck_volume=original_volume_value,
-        )
-        mixed = mix_voiceover(
-            background.background_path,
-            canvas,
-            work_dir / "mixed_voiceover.wav",
-            original_volume=1.0,
-            dubbed_volume=dubbed_volume_value,
-        )
+        if _should_tts_for_transcript(payload):
+            timing_mode = _tts_timing_mode(payload)
+            tts_segments = asyncio.run(
+                synthesize_segments(
+                    translations,
+                    work_dir / "tts_raw",
+                    voice=voice or os.getenv("TTS_DEFAULT_VOICE", "vi-VN-HoaiMyNeural"),
+                    timing_segments=segments,
+                    fit_to_timing=timing_mode == "fixed",
+                )
+            )
+            synced = sync_tts_segments(
+                tts_segments,
+                segments,
+                work_dir / "tts_synced",
+                timing_mode=timing_mode,
+                max_lag_ms=_env_int("CN2VN_OCR_TTS_MAX_LAG_MS", 600),
+                max_speed_factor=_env_float("CN2VN_OCR_TTS_MAX_SPEED", 1.4),
+                gap_ms=_env_int("CN2VN_OCR_TTS_GAP_MS", 80),
+            )
+            canvas = build_audio_canvas(synced, segments, work_dir / "dubbed_canvas.wav")
+            payload["tts_mode"] = "voiceover"
+            payload["tts_timing_mode"] = timing_mode
+            background = prepare_background_audio(
+                Path(payload["audio_path"]),
+                work_dir / "background",
+                mode=os.getenv("CN2VN_BG_MODE", "duck"),
+                duck_volume=original_volume_value,
+            )
+            mixed = mix_voiceover(
+                background.background_path,
+                canvas,
+                work_dir / "mixed_voiceover.wav",
+                original_volume=1.0,
+                dubbed_volume=dubbed_volume_value,
+            )
+            payload["voiceover_audio_path"] = str(mixed)
+            payload["background_mode"] = background.mode
+            payload["background_warning"] = background.warning
+        else:
+            logger.info("Nguồn transcript là OCR; bỏ qua TTS và chỉ ghi phụ đề dịch.")
+            payload["tts_mode"] = "subtitle_only"
+            payload["voiceover_audio_path"] = None
+            payload["background_mode"] = "original"
+            payload["background_warning"] = None
         subtitles = write_srt(segments, translations, work_dir / "subtitles.vi.srt")
-        payload["voiceover_audio_path"] = str(mixed)
         payload["subtitle_path"] = str(subtitles)
-        payload["background_mode"] = background.mode
-        payload["background_warning"] = background.warning
         payload["original_volume"] = original_volume_value
         payload["dubbed_volume"] = dubbed_volume_value
         return payload
@@ -271,12 +426,12 @@ def transform_task(self, payload: dict, job_id: str, output_path: str, bgm_volum
             Path(output_path),
             TransformOptions(
                 logo_path=_channel_logo_path(),
-                logo_position=os.getenv("CN2VN_CHANNEL_LOGO_POSITION", "top_right"),
-                logo_size=_env_int("CN2VN_CHANNEL_LOGO_SIZE", 64),
+                logo_position=os.getenv("CN2VN_CHANNEL_LOGO_POSITION", "content_top_right"),
+                logo_size=_env_int("CN2VN_CHANNEL_LOGO_SIZE", 80),
                 channel_text=os.getenv("CN2VN_CHANNEL_TEXT", "G\\u00f3c Ti\\u1ec7m Hoa").strip() or None,
                 channel_text_position=os.getenv("CN2VN_CHANNEL_TEXT_POSITION", "content_top_right"),
                 channel_text_font_file=_optional_existing_path(os.getenv("CN2VN_CHANNEL_TEXT_FONT_FILE"), Path("C:/Windows/Fonts/segoeuib.ttf")),
-                channel_text_font_size=_env_int("CN2VN_CHANNEL_TEXT_FONT_SIZE", 22),
+                channel_text_font_size=_env_int("CN2VN_CHANNEL_TEXT_FONT_SIZE", 24),
                 channel_text_font_color=os.getenv("CN2VN_CHANNEL_TEXT_FONT_COLOR", "white@0.90"),
                 channel_text_box_color=os.getenv("CN2VN_CHANNEL_TEXT_BOX_COLOR", "black@0.20"),
                 channel_text_box_border_width=_env_int("CN2VN_CHANNEL_TEXT_BOX_BORDER_WIDTH", 6),
@@ -287,6 +442,10 @@ def transform_task(self, payload: dict, job_id: str, output_path: str, bgm_volum
                 bgm_path=_optional_existing_path(os.getenv("CN2VN_BGM_PATH"), _repo_root() / "assets" / "bgm_free.mp3"),
                 bgm_volume=_clamp_volume(bgm_volume, _env_float("CN2VN_BGM_VOLUME", 0.08), maximum=1.0),
                 subtitle_path=Path(payload["subtitle_path"]) if payload.get("subtitle_path") else None,
+                source_subtitle_blur=_env_bool("CN2VN_BLUR_SOURCE_SUBTITLE", True),
+                source_subtitle_blur_ratio=_env_float("CN2VN_SOURCE_SUBTITLE_BLUR_RATIO", 0.12),
+                source_subtitle_blur_strength=_env_int("CN2VN_SOURCE_SUBTITLE_BLUR_STRENGTH", 10),
+                source_subtitle_dim_color=os.getenv("CN2VN_SOURCE_SUBTITLE_DIM_COLOR", "black@0.12"),
                 watermark_box=os.getenv("CN2VN_WATERMARK_BOX") if _env_bool("CN2VN_REMOVE_SOURCE_WATERMARK") else None,
                 watermark_mode=os.getenv("CN2VN_WATERMARK_MODE", "delogo"),
                 watermark_cover_color=os.getenv("CN2VN_WATERMARK_COVER_COLOR", "black@1"),
@@ -309,6 +468,7 @@ def build_dubbing_chain(
     url: str,
     output_dir: str,
     transcript_source: str = "hybrid",
+    batch_size: int | None = None,
     original_volume: float | None = None,
     dubbed_volume: float | None = None,
     bgm_volume: float | None = None,
@@ -318,7 +478,7 @@ def build_dubbing_chain(
     return (
         download_task.s(job_id, url, output_dir)
         | asr_task.s(job_id, transcript_source)
-        | translate_task.s(job_id, provider=provider)
+        | translate_task.s(job_id, provider=provider, batch_size=batch_size)
         | tts_sync_task.s(job_id, None, original_volume, dubbed_volume)
         | transform_task.s(job_id, final_path, bgm_volume)
     )

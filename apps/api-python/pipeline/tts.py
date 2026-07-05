@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .asr import ASRSegment
 from .translate import TranslationSegment
 
 
@@ -39,6 +40,24 @@ def _default_voice() -> str:
     return os.getenv("TTS_DEFAULT_VOICE", "vi-VN-HoaiMyNeural")
 
 
+def _tts_max_chars_per_second() -> float:
+    return float(os.getenv("CN2VN_TTS_MAX_CHARS_PER_SECOND", "20"))
+
+
+def fit_tts_text_to_duration(text: str, duration_seconds: float) -> str:
+    clean = " ".join(text.split())
+    if not clean:
+        return clean
+    max_chars = max(12, int(max(0.1, duration_seconds) * _tts_max_chars_per_second()))
+    if len(clean) <= max_chars:
+        return clean
+    shortened = clean[: max(0, max_chars - 1)].rstrip()
+    word_boundary = shortened.rfind(" ")
+    if word_boundary >= max(8, int(max_chars * 0.55)):
+        shortened = shortened[:word_boundary].rstrip()
+    return shortened.rstrip(".,;:") + "."
+
+
 def infer_prosody(text_vi: str, text_zh: str = "") -> TTSProsody:
     """Infer a conservative Edge TTS prosody from source/translated text."""
     combined = f"{text_vi} {text_zh}".lower()
@@ -65,6 +84,16 @@ def infer_prosody(text_vi: str, text_zh: str = "") -> TTSProsody:
     return TTSProsody()
 
 
+def _prosody_from_tone(tone: str) -> TTSProsody:
+    mapping = {
+        "energetic": TTSProsody("energetic", rate="+8%", volume="+4%", pitch="+18Hz"),
+        "question": TTSProsody("question", rate="+0%", volume="+0%", pitch="+16Hz"),
+        "sad": TTSProsody("serious", rate="-8%", volume="-2%", pitch="-10Hz"),
+        "soft": TTSProsody("soft", rate="-4%", volume="-3%", pitch="+6Hz"),
+    }
+    return mapping.get(tone, TTSProsody())
+
+
 def _write_silent_audio(output_path: Path, duration_ms: int = 750) -> Path:
     try:
         import static_ffmpeg
@@ -88,6 +117,7 @@ async def synthesize_segment(
     *,
     text_zh: str = "",
     prosody: TTSProsody | None = None,
+    tone: str = "neutral",
 ) -> Path:
     """Create TTS audio using edge-tts and delay callers to avoid rate limits."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -101,7 +131,12 @@ async def synthesize_segment(
 
     try:
         selected_voice = voice or _default_voice()
-        selected_prosody = prosody or (infer_prosody(clean_text, text_zh) if _adaptive_prosody_enabled() else TTSProsody())
+        if prosody is not None:
+            selected_prosody = prosody
+        elif _adaptive_prosody_enabled():
+            selected_prosody = _prosody_from_tone(tone) if tone and tone != "neutral" else infer_prosody(clean_text, text_zh)
+        else:
+            selected_prosody = TTSProsody()
         communicate = edge_tts.Communicate(
             clean_text,
             selected_voice,
@@ -126,16 +161,25 @@ async def synthesize_segments(
     translations: list[TranslationSegment],
     output_dir: Path,
     voice: str | None = None,
+    timing_segments: list[ASRSegment] | None = None,
+    *,
+    fit_to_timing: bool = True,
 ) -> list[TTSSegment]:
     """Synthesize each translated segment sequentially to respect edge-tts pacing."""
     output_dir.mkdir(parents=True, exist_ok=True)
     results: list[TTSSegment] = []
+    timing_by_index = {segment.index: segment for segment in timing_segments or []}
     for translation in translations:
+        timing = timing_by_index.get(translation.index)
+        tts_text = translation.text_vi
+        if fit_to_timing and timing is not None:
+            tts_text = fit_tts_text_to_duration(translation.text_vi, timing.end - timing.start)
         audio_path = await synthesize_segment(
-            translation.text_vi,
+            tts_text,
             output_dir / f"segment_{translation.index:04d}.mp3",
             voice=voice,
             text_zh=translation.text_zh,
+            tone=translation.tone,
         )
         results.append(TTSSegment(index=translation.index, audio_path=audio_path))
     return results

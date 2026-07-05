@@ -18,9 +18,11 @@ def test_asr_settings_reads_env(monkeypatch) -> None:
     monkeypatch.setenv("WHISPER_MODEL", "base")
     monkeypatch.setenv("WHISPER_DEVICE", "cpu")
     monkeypatch.setenv("WHISPER_COMPUTE_TYPE", "int8")
+    monkeypatch.setenv("WHISPER_INITIAL_PROMPT", "泰拉 金手指")
 
     settings = asr_settings()
 
     assert settings.model_name == "base"
     assert settings.device == "cpu"
     assert settings.compute_type == "int8"
+    assert settings.initial_prompt == "泰拉 金手指"

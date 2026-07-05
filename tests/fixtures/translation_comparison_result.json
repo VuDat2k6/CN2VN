@@ -1,0 +1,26 @@
+{
+  "qwen3:8b": {
+    "model": "qwen3:8b",
+    "repair_model": "qwen2.5:7b",
+    "ok": true,
+    "seconds": 88.06,
+    "error": null,
+    "items": [
+      {
+        "text_zh": "没想到我穿越了",
+        "reference_vi": "Không ngờ tôi lại xuyên không",
+        "model_output": "(Không ngờ tôi xuyên không)"
+      },
+      {
+        "text_zh": "这个系统也太坑了",
+        "reference_vi": "Hệ thống này đúng là lừa đảo mà",
+        "model_output": "Hệ thống này thật sự quá tệ"
+      },
+      {
+        "text_zh": "你给我等着",
+        "reference_vi": "Mày đợi đấy",
+        "model_output": "Mày chờ mình"
+      }
+    ]
+  }
+}
